@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>카카오맵 장소 검색 서비스 - CORTIS 성현 에디션</title>
+    <style>
+        /* 기본 스타일 초기화 */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body, html {
+            width: 100%;
+            height: 100%;
+            font-family: 'Malgun Gothic', dotum, sans-serif;
+        }
+
+        /* 화면을 왼쪽과 오른쪽으로 2분할하는 컨테이너 */
+        .container {
+            display: flex;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* 왼쪽: 검색창 및 결과 리스트 영역 */
+        .sidebar {
+            width: 350px;
+            height: 100%;
+            padding: 20px;
+            background-color: #f8f9fa;
+            box-shadow: 2px 0 5px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+            z-index: 10;
+        }
+
+        /* 검색창 스타일 */
+        .search-box {
+            display: flex;
+            margin-bottom: 20px;
+        }
+
+        .search-box input {
+            flex: 1;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px 0 0 4px;
+            outline: none;
+        }
+
+        .search-box button {
+            padding: 10px 15px;
+            background-color: #fee500; /* 카카오 시그니처 색상 */
+            border: none;
+            border-radius: 0 4px 4px 0;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .search-box button:hover {
+            background-color: #fada0a;
+        }
+
+        /* 검색 결과 리스트 스타일 */
+        .result-list {
+            flex: 1;
+            overflow-y: auto; /* 결과가 많으면 스크롤 생성 */
+            list-style: none;
+        }
+
+        .result-item {
+            padding: 15px;
+            border-bottom: 1px solid #eee;
+            cursor: pointer;
+        }
+
+        .result-item:hover {
+            background-color: #e9ecef;
+        }
+
+        .result-item h5 {
+            margin-bottom: 5px;
+            font-size: 16px;
+            color: #333;
+        }
+
+        .result-item p {
+            font-size: 13px;
+            color: #666;
+        }
+
+        /* 오른쪽: 지도 영역 */
+        .map-area {
+            flex: 1;
+            height: 100%;
+        }
+
+        /* 성현 로딩 팝업(모달) 스타일 */
+        .cortis-modal {
+            display: none; /* 기본적으로는 숨김 처리 */
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.6); /* 배경을 어둡게 설정 */
+            z-index: 9999; /* 최상단 배치 */
+            justify-content: center;
+            align-items: center;
+        }
+
+        .cortis-modal-content {
+            background-color: #fff;
+            padding: 30px;
+            border-radius: 15px;
+            text-align: center;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+            animation: fadeIn 0.3s ease-out;
+        }
+
+        /* 성현 프로필 이미지 스타일 */
+        .cortis-img {
+            width: 180px;
+            height: 180px;
+            object-fit: cover;
+            border-radius: 50%; /* 이미지를 동그랗게 자르기 */
+            border: 4px solid #fee500; /* 카카오 노란색 테두리 */
+            margin-bottom: 15px;
+        }
+
+        .cortis-text {
+            font-size: 18px;
+            font-weight: bold;
+            color: #333;
+            margin-top: 10px;
+        }
+
+        /* 팝업 부드럽게 나타나는 애니메이션 효과 */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.9); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        /* 별 이모지 마커 스타일 */
+        .star-marker {
+            font-size: 28px;
+            cursor: pointer;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.5); /* 그림자 추가 */
+            animation: bounce 0.5s infinite alternate; /* 통통 뛰는 효과 */
+        }
+
+        @keyframes bounce {
+            from { transform: translateY(0); }
+            to { transform: translateY(-5px); }
+        }
+    </style>
+
+    <script type="text/javascript" src="//dapi.kakao.com/v2/maps/sdk.js?appkey=6b81e8c8b63eea8d7223d957a49874fd&libraries=services&autoload=false"></script>
+</head>
+<body>
+
+    <div class="container">
+        <div class="sidebar">
+            <div class="search-box">
+                <input type="text" id="keyword" placeholder="성현이와 장소 검색하기! (예: 맛집)">
+                <button onclick="searchPlaces()">검색</button>
+            </div>
+            <ul id="placesList" class="result-list"></ul>
+        </div>
+
+        <div id="map" class="map-area"></div>
+    </div>
+
+    <div id="cortisModal" class="cortis-modal">
+        <div class="cortis-modal-content">
+            <img src="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAASABIAAD/4QBYRXhpZgAATU0AKgAAAAgAAgESAAMAAAABAAEAAIdpAAQAAAABAAAAJgAAAAAAA6ABAAMAAAABAAEAAKACAAQAAAABAAABbKADAAQAAAABAAABbAAAAAD/7QA4UGhvdG9zaG9wIDMuMAA4QklNBAQAAAAAAAA4QklNBCUAAAAAABDUHYzZjwCyBOmACZjs+EJ+/8AAEQgBsAGsAwEiAAIRAQMRAf/EAB8AAAEFAQEBAQEBAAAAAAAAAAABAgMEBQYHCAkKC//EALUQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+v/EAB8BAAMBAQEBAQEBAQEAAAAAAAABAgMEBQYHCAkKC//EALURAAIBAgQEAwQHBQQEAAECdwABAgMRBAUhMQYSQVEHYXETIjKBCBRCkaGxwQkjM1LwFWJy0QoWJDThJfEXGBkaJicoKSo1N1N3O5NTh4eXG1ysXNS41VGVklXZ3SEdUZJWlY2VmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1tfY2dbuPk5ebn6Onq8vP09fb3+Pn6/9
